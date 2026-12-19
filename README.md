@@ -146,7 +146,9 @@ The complete template is in `.env.example`. Never commit `.env`, session tokens,
 | --------------------------- | ------------------------------ | ------------------------------------------------------------------------------------ |
 | `DATABASE_URL`              | Yes for database-backed use    | MySQL connection URL consumed by Drizzle.                                            |
 | `JWT_SECRET`                | Yes for authenticated use      | Secret used to sign HS256 session tokens.                                            |
-| `GROQ_API_KEY`              | For LLM-backed features        | Server-side Groq credential.                                                         |
+| `OPENROUTER_API_KEY`        | For LLM-backed features        | Server-side OpenRouter credential; preferred over Groq when set.                     |
+| `OPENROUTER_MODEL`          | Optional                       | OpenRouter model ID; defaults to `meta-llama/llama-3.3-70b-instruct`.                |
+| `GROQ_API_KEY`              | Fallback LLM provider          | Server-side Groq credential, used when no OpenRouter key is set.                     |
 | `NEWS_API_KEY`              | For NewsAPI source use         | NewsAPI credential.                                                                  |
 | `RESEND_API_KEY`            | For email delivery             | Resend credential.                                                                   |
 | `RESEND_FROM_EMAIL`         | For email delivery             | Verified sender address for Resend.                                                  |
@@ -301,7 +303,13 @@ Set the required environment variables before starting the server. Add an extern
 
 ### Vercel
 
-The repository contains `vercel.json` with a long-cache header for `/assets/(.*)`. It does not declare builds, functions, routes, database provisioning, or cron configuration. Verify the selected Vercel runtime and scheduling model before treating a deployment as fully autonomous.
+The repository deploys to Vercel with zero extra configuration:
+
+- `index.ts` default-exports the Express app (`server/_core/app.ts`), which Vercel runs as a Vercel Function on the Node.js runtime.
+- `vercel.json` builds the client with `vite build` into `public/`, which Vercel serves from its CDN, and rewrites non-`/api` paths to `index.html` for client-side routing.
+- Set secrets as Vercel environment variables (`vercel env add NAME production --sensitive`), never in the repository: `OPENROUTER_API_KEY` (or `GROQ_API_KEY`), `JWT_SECRET`, `DATABASE_URL`, and the OAuth variables. LLM keys are only read on the server.
+
+Authenticated features need a reachable MySQL database (`DATABASE_URL`) and an OAuth provider (`OAUTH_SERVER_URL`, `VITE_APP_ID`). Scheduled runs need a scheduler that can call `/api/scheduled/research-run`.
 
 ## <a name="contributing"></a>Contributing
 
