@@ -117,3 +117,6 @@ public/
 .project-config.json
 .vercel
 .env*.local
+
+# Vercel server bundle (built by vercel.json)
+server.mjs
