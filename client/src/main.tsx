@@ -5,7 +5,7 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { startLogin } from "./const";
+import { isLoginConfigured, startLogin } from "./const";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -18,7 +18,8 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
 
   if (!isUnauthorized) return;
 
-  startLogin();
+  // Redirect only when sign-in is configured; otherwise the unauthorized state is shown in-page instead of looping.
+  if (isLoginConfigured()) startLogin();
 };
 
 queryClient.getQueryCache().subscribe(event => {
