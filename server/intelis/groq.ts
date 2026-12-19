@@ -2,6 +2,33 @@ import type { SourceCandidate } from "./contracts";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_DEFAULT_MODEL = "meta-llama/llama-3.3-70b-instruct";
+
+type LlmProvider = { name: "OpenRouter" | "Groq"; url: string; model: string; headers: Record<string, string> };
+
+/**
+ * Resolves the server-side LLM provider. OpenRouter wins when OPENROUTER_API_KEY is set;
+ * Groq is the fallback. Keys are read from the server environment only and never sent to the client.
+ */
+export function resolveLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProvider {
+  if (env.OPENROUTER_API_KEY) {
+    return {
+      name: "OpenRouter",
+      url: OPENROUTER_URL,
+      model: env.OPENROUTER_MODEL || OPENROUTER_DEFAULT_MODEL,
+      headers: {
+        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+        "X-Title": "Intelis-Agent",
+        ...(env.APP_URL ? { "HTTP-Referer": env.APP_URL } : {}),
+      },
+    };
+  }
+  if (env.GROQ_API_KEY) {
+    return { name: "Groq", url: GROQ_URL, model: GROQ_MODEL, headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` } };
+  }
+  throw new Error("No LLM provider is configured: set OPENROUTER_API_KEY or GROQ_API_KEY");
+}
 
 type GroqMessage = { role: "system" | "user" | "assistant"; content: string };
 
@@ -9,21 +36,16 @@ const GROQ_MAX_ATTEMPTS = 3;
 const GROQ_BASE_DELAY_MS = 1500;
 
 async function groqChatWithRetry(messages: GroqMessage[], maxTokens: number): Promise<Record<string, unknown>> {
-  if (!process.env.GROQ_API_KEY) {
-    throw new Error("GROQ_API_KEY is not configured");
-  }
+  const provider = resolveLlmProvider();
 
   let lastFailure: string = "";
   for (let attempt = 1; attempt <= GROQ_MAX_ATTEMPTS; attempt += 1) {
     try {
-      const response = await fetch(GROQ_URL, {
+      const response = await fetch(provider.url, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-          "Content-Type": "application/json",
-        },
+        headers: { ...provider.headers, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: GROQ_MODEL,
+          model: provider.model,
           temperature: 0.15,
           max_tokens: maxTokens,
           response_format: { type: "json_object" },
@@ -34,28 +56,28 @@ async function groqChatWithRetry(messages: GroqMessage[], maxTokens: number): Pr
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
         const retryable = response.status >= 429 || response.status >= 500;
-        lastFailure = `Groq request failed (${response.status}): ${detail.slice(0, 360)}`;
+        lastFailure = `${provider.name} request failed (${response.status}): ${detail.slice(0, 360)}`;
         if (!retryable || attempt === GROQ_MAX_ATTEMPTS) throw new Error(lastFailure);
       } else {
         const payload = (await response.json()) as {
           choices?: Array<{ message?: { content?: string | null } }>;
         };
         const content = payload.choices?.[0]?.message?.content;
-        if (!content) throw new Error("Groq returned an empty response");
+        if (!content) throw new Error(`${provider.name} returned an empty response`);
         try {
           return JSON.parse(content) as Record<string, unknown>;
         } catch {
-          lastFailure = "Groq returned a response that could not be parsed as JSON";
+          lastFailure = `${provider.name} returned a response that could not be parsed as JSON`;
           throw new Error(lastFailure);
         }
       }
     } catch (error) {
-      lastFailure = error instanceof Error ? error.message : "Unknown Groq failure";
+      lastFailure = error instanceof Error ? error.message : `Unknown ${provider.name} failure`;
       if (attempt === GROQ_MAX_ATTEMPTS) throw new Error(lastFailure);
     }
     await new Promise(resolve => setTimeout(resolve, GROQ_BASE_DELAY_MS * Math.pow(2, attempt - 1)));
   }
-  throw new Error(lastFailure || "Groq request failed after retries");
+  throw new Error(lastFailure || `${provider.name} request failed after retries`);
 }
 
 async function groqChat(messages: GroqMessage[], maxTokens = 1400) {
