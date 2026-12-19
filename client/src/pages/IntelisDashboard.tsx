@@ -7,13 +7,14 @@ import { trpc } from "@/lib/trpc";
 import TaskScheduleBoard from "@/components/TaskScheduleBoard";
 import { ArrowUpRight, BrainCircuit, CalendarClock, CheckCircle2, FileDown, FileSearch, Play, Radar, Sparkles, TableProperties } from "lucide-react";
 import { useLocation } from "wouter";
+import { toast } from "sonner";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function IntelisDashboard() {
   const [, navigate] = useLocation();
   const dashboard = trpc.intelligence.dashboard.useQuery();
-  const runNow = trpc.intelligence.tasks.runNow.useMutation({ onSuccess: () => dashboard.refetch() });
+  const runNow = trpc.intelligence.tasks.runNow.useMutation({ onSuccess: result => { dashboard.refetch(); toast.success(`Pipeline complete — ${result.findingCount} findings analyzed.`); }, onError: error => toast.error(error.message) });
   const data = dashboard.data;
 
   const metrics = data?.metrics ?? { activeTasks: 0, totalFindings: 0, averageQuality: 0, successfulRuns: 0, totalRuns: 0, totalTasks: 0 };
@@ -23,6 +24,8 @@ export default function IntelisDashboard() {
     { label: "Source quality", value: `${metrics.averageQuality}%`, detail: "average intelligence score", icon: Sparkles, tint: "bg-amber-500/10 text-amber-600" },
     { label: "Pipeline health", value: `${metrics.successfulRuns}/${metrics.totalRuns}`, detail: "completed research runs", icon: CheckCircle2, tint: "bg-emerald-500/10 text-emerald-600" },
   ];
+
+  if (dashboard.isLoading) return <DashboardSkeleton />;
 
   return <div className="mx-auto max-w-[1440px] space-y-8 px-1 pb-12">
     <header className="flex flex-col justify-between gap-5 border-b border-slate-200/70 pb-7 md:flex-row md:items-end">
