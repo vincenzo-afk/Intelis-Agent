@@ -7,6 +7,8 @@ import { trpc } from "@/lib/trpc";
 import TaskScheduleBoard from "@/components/TaskScheduleBoard";
 import { ArrowUpRight, BrainCircuit, CalendarClock, CheckCircle2, FileDown, FileSearch, Play, Radar, Sparkles, TableProperties } from "lucide-react";
 import { useLocation } from "wouter";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -42,6 +44,8 @@ export default function IntelisDashboard() {
       {cards.map(({ label, value, detail, icon: Icon, tint }) => <Card key={label} className="border-neutral-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)]"><CardContent className="flex items-start justify-between p-5"><div><p className="text-xs font-medium text-neutral-500">{label}</p><p className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-neutral-950">{value}</p><p className="mt-2 text-xs text-neutral-400">{detail}</p></div><span className={`grid h-9 w-9 place-items-center rounded-xl ${tint}`}><Icon className="h-4 w-4" /></span></CardContent></Card>)}
     </section>
 
+    <ResearchRequest />
+
     <AttentionPanel tasks={data?.tasks ?? []} runs={data?.runs ?? []} onOpen={() => navigate("/research")} />
 
     <TaskScheduleBoard />
@@ -60,6 +64,34 @@ export default function IntelisDashboard() {
       <Card className="border-neutral-200/80 bg-white"><CardHeader className="flex-row items-center justify-between pb-2"><CardTitle className="text-base text-neutral-900">Run history</CardTitle><CalendarClock className="h-4 w-4 text-neutral-400" /></CardHeader><CardContent className="space-y-3">{data?.runs.length ? data.runs.slice(0, 4).map(run => <div key={run.id} className="flex gap-3"><span className={`mt-1.5 h-2 w-2 rounded-full ${run.status === "completed" ? "bg-neutral-500" : run.status === "failed" ? "bg-neutral-500" : "bg-neutral-400"}`} /><div className="min-w-0"><p className="text-xs font-medium capitalize text-neutral-700">{run.status} · {run.findingCount} findings</p><p className="mt-1 text-[11px] text-neutral-400">{dateFormat.format(new Date(run.createdAt))}</p></div></div>) : <p className="py-7 text-center text-sm text-neutral-400">No pipeline history yet.</p>}</CardContent></Card>
     </section>
   </div>;
+}
+
+function ResearchRequest() {
+  const [query, setQuery] = useState("");
+  const [email, setEmail] = useState("");
+  const utils = trpc.useUtils();
+  const request = trpc.intelligence.research.request.useMutation({
+    onSuccess: result => {
+      toast.success(`Research finished. The report was sent to ${result.email}.`);
+      setQuery("");
+      utils.intelligence.dashboard.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const ready = query.trim().length >= 12 && /^\S+@\S+\.\S+$/.test(email.trim());
+  return <section className="animate-fade-up rounded-2xl border border-black bg-white p-6 shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
+    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">Ask Intelis to research</p>
+    <h2 className="mt-2 font-display text-2xl tracking-[-0.03em] text-black">Tell us what to look into.</h2>
+    <p className="mt-1 text-sm text-neutral-500">Intelis searches the web, analyses the sources and emails you a report. Takes a few minutes.</p>
+    <form className="mt-5 grid gap-3 md:grid-cols-[1fr_260px]" onSubmit={event => { event.preventDefault(); if (ready && !request.isPending) request.mutate({ query: query.trim(), email: email.trim() }); }}>
+      <textarea value={query} onChange={event => setQuery(event.target.value)} disabled={request.isPending} placeholder="e.g. Latest open-weight language model releases and how they compare on benchmarks" className="focus-ring min-h-24 rounded-xl border border-neutral-300 bg-white p-3 text-sm text-black placeholder:text-neutral-400 transition-colors focus:border-black disabled:opacity-60" />
+      <div className="flex flex-col gap-3">
+        <input type="email" value={email} onChange={event => setEmail(event.target.value)} disabled={request.isPending} placeholder="you@example.com" className="focus-ring h-11 rounded-xl border border-neutral-300 bg-white px-3 text-sm text-black placeholder:text-neutral-400 transition-colors focus:border-black disabled:opacity-60" />
+        <button type="submit" disabled={!ready || request.isPending} className="focus-ring flex h-11 items-center justify-center gap-2 rounded-xl bg-black text-sm font-medium text-white transition-all hover:bg-neutral-800 hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">{request.isPending ? <><Loader2 className="h-4 w-4 animate-spin" />Researching…</> : "Research and email me"}</button>
+      </div>
+    </form>
+    {request.isPending && <div className="mt-4 h-1 overflow-hidden rounded-full bg-neutral-100"><div className="shimmer h-full w-full" /></div>}
+  </section>;
 }
 
 function AttentionPanel({ tasks, runs, onOpen }: { tasks: { id: number; name: string; status: string; scheduleCronTaskUid: string | null }[]; runs: { id: number; status: string; createdAt: Date | string }[]; onOpen: () => void }) {

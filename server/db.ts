@@ -93,3 +93,17 @@ export async function getUserByOpenId(openId: string) {
 }
 
 // TODO: add feature queries here as your schema grows.
+
+export const VISITOR_OPEN_ID = "public-visitor";
+
+/** The shared user that every anonymous visitor acts as. Created on first use. */
+export async function getVisitorUser() {
+  const db = await getDb();
+  if (!db) return null;
+  let user = await getUserByOpenId(VISITOR_OPEN_ID);
+  if (!user) {
+    await upsertUser({ openId: VISITOR_OPEN_ID, name: "Visitor", lastSignedIn: new Date() });
+    user = await getUserByOpenId(VISITOR_OPEN_ID);
+  }
+  return user ?? null;
+}

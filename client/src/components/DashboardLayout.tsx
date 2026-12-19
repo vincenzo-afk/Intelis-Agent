@@ -19,7 +19,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { startLogin } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import { BrainCircuit, FolderKanban, LayoutDashboard, LogOut, Moon, PanelLeft, Radio, SearchCheck, FileText, Sun } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -50,29 +49,11 @@ export default function DashboardLayout({
     const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
   });
-  const { loading, user } = useAuth();
+  const { user } = useAuth();
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
   }, [sidebarWidth]);
-
-  if (loading) {
-    return <DashboardLayoutSkeleton />
-  }
-
-  if (!user) {
-    return (
-      <div className="intelis-workspace relative grid min-h-screen overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
-        <div className="relative hidden overflow-hidden bg-[#000000] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-          <div className="absolute inset-0 opacity-70 [background-image:radial-gradient(circle_at_25%_20%,rgba(138,108,255,0.32),transparent_21rem),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px)] [background-size:auto,32px_32px,32px_32px]" />
-          <div className="relative flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-[#000000]"><BrainCircuit className="h-5 w-5" /></span><div><p className="font-display text-2xl tracking-[-0.05em]">Intelis</p><p className="text-[9px] font-bold uppercase tracking-[0.2em] text-neutral-200">Research system</p></div></div>
-          <div className="relative max-w-xl"><p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-200">Continuous intelligence</p><h1 className="mt-5 font-display text-5xl leading-[1.02] tracking-[-0.05em]">See what changed.<br />Know what matters.</h1><p className="mt-6 max-w-md text-sm leading-7 text-neutral-300">A deliberate workspace for questions, source evidence, and the signals that emerge between research runs.</p></div>
-          <p className="relative text-xs text-neutral-400">Evidence-first research orchestration.</p>
-        </div>
-        <div className="relative flex items-center justify-center p-6 sm:p-10"><div className="w-full max-w-sm"><div className="mb-10 flex items-center gap-3 lg:hidden"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#000000] text-white"><BrainCircuit className="h-4 w-4" /></span><div><p className="font-display text-xl tracking-[-0.05em] text-neutral-950">Intelis</p><p className="text-[8px] font-bold uppercase tracking-[0.2em] text-neutral-600">Research system</p></div></div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-600">Secure workspace</p><h2 className="mt-3 font-display text-4xl tracking-[-0.045em] text-neutral-950">Welcome back.</h2><p className="mt-3 text-sm leading-6 text-neutral-500">Sign in to configure research tasks and access the intelligence your pipelines have accumulated.</p><Button onClick={() => startLogin()} size="lg" className="mt-8 h-12 w-full rounded-xl bg-[#000000] text-white shadow-[0_8px_20px_rgb(0_0_0/0.18)] hover:bg-[#262626]">Sign in to Intelis</Button></div></div>
-      </div>
-    );
-  }
 
   return (
     <SidebarProvider
@@ -98,7 +79,7 @@ function DashboardLayoutContent({
   children,
   setSidebarWidth,
 }: DashboardLayoutContentProps) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [location, setLocation] = useLocation();
   const { state, toggleSidebar } = useSidebar();
   const isCollapsed = state === "collapsed";
@@ -215,13 +196,6 @@ function DashboardLayoutContent({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem
-                  onClick={logout}
-                  className="cursor-pointer text-destructive focus:text-destructive"
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Sign out</span>
-                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarFooter>

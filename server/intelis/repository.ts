@@ -271,3 +271,15 @@ export async function deleteConversation(conversationId: number, userId: number)
   await db.delete(askMessages).where(eq(askMessages.conversationId, conversationId));
   await db.delete(askConversations).where(and(eq(askConversations.id, conversationId), eq(askConversations.userId, userId)));
 }
+
+export async function countRecentEmailRequests(email: string, since: Date) {
+  const db = await requireDb();
+  const [row] = await db.select({ total: sql<number>`count(*)` }).from(researchTasks).where(and(eq(researchTasks.deliveryEmail, email), sql`${researchTasks.createdAt} >= ${since.getTime()}`));
+  return Number(row?.total ?? 0);
+}
+
+export async function countRecentRuns(since: Date) {
+  const db = await requireDb();
+  const [row] = await db.select({ total: sql<number>`count(*)` }).from(researchRuns).where(sql`${researchRuns.createdAt} >= ${since.getTime()}`);
+  return Number(row?.total ?? 0);
+}

@@ -15,6 +15,8 @@ import { deriveTaskSignals, answerKnowledgeQuestion, rankKnowledgeCandidates } f
 import { runResearchPipeline } from "../intelis/pipeline";
 import { isValidSixFieldCron, normalizeCronExpression } from "../intelis/validators";
 import {
+  countRecentEmailRequests,
+  countRecentRuns,
   collectionBelongsToUser,
   createConversation,
   deleteConversation,
@@ -68,7 +70,49 @@ async function getOwnedTask(taskId: number, userId: number) {
   return task;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PER_EMAIL_DAILY_LIMIT = 3;
+const DAILY_RUN_LIMIT = Number(process.env.RESEARCH_DAILY_RUN_LIMIT ?? 40);
+
 export const intelligenceRouter = router({
+  research: router({
+    /** One-off research request from anyone: runs the pipeline and emails the report to the given address. */
+    request: protectedProcedure.input(z.object({
+      query: z.string().trim().min(12, "Describe what you want researched (at least 12 characters).").max(1500),
+      email: z.string().trim().email("Enter a valid email address.").max(320),
+    })).mutation(async ({ ctx, input }) => {
+      const email = input.email.toLowerCase();
+      const now = new Date();
+      const since = new Date(now.getTime() - DAY_MS);
+      if (await countRecentEmailRequests(email, since) >= PER_EMAIL_DAILY_LIMIT) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: `This email has reached its limit of ${PER_EMAIL_DAILY_LIMIT} research requests per day.` });
+      }
+      if (await countRecentRuns(since) >= DAILY_RUN_LIMIT) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Research requests are paused for today. Please try again tomorrow." });
+      }
+      const signals = await deriveTaskSignals(input.query);
+      const db = await requireDb();
+      const [inserted] = await db.insert(researchTasks).values({
+        userId: ctx.user.id,
+        collectionId: null,
+        name: input.query.slice(0, 60),
+        naturalLanguageRequest: input.query,
+        sources: ["web"],
+        keywords: signals.keywords,
+        topics: signals.topics,
+        sourceFilters: { include: [], exclude: [] },
+        cronExpression: "0 0 0 * * *",
+        executionProfile: "scheduled",
+        status: "archived",
+        emailEnabled: true,
+        deliveryEmail: email,
+      }).returning({ id: researchTasks.id });
+      const task = await getOwnedTask(Number(inserted.id), ctx.user.id);
+      const result = await runResearchPipeline(task, "manual", { alwaysEmail: true });
+      return { ...result, email };
+    }),
+  }),
+
   dashboard: protectedProcedure.query(async ({ ctx }) => ({
     metrics: await taskDashboard(ctx.user.id),
     tasks: await listResearchTasks(ctx.user.id),

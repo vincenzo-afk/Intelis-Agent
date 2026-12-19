@@ -111,7 +111,7 @@ export function renderResearchEmailHtml(markdown: string) {
   return `<article style="font-family:ui-sans-serif,system-ui;line-height:1.6;max-width:680px">${rendered}</article>`;
 }
 
-export async function runResearchPipeline(task: ResearchTask, trigger: "scheduled" | "manual" | "retry") {
+export async function runResearchPipeline(task: ResearchTask, trigger: "scheduled" | "manual" | "retry", options: { alwaysEmail?: boolean } = {}) {
   const states = pendingStageStates();
   const runId = await createPipelineRun({ taskId: task.id, userId: task.userId, trigger, executionProfile: task.executionProfile, stageStates: states });
   const maximumCandidates = task.executionProfile === "high_throughput" ? 18 : 8;
@@ -202,7 +202,7 @@ export async function runResearchPipeline(task: ResearchTask, trigger: "schedule
     const emailDeliveryNotes: string[] = [];
     for (const prepared of reports) {
       await recordDelivery({ reportId: prepared.id, userId: task.userId, channel: "in_app", status: "sent", detail: "Available in the Intelis dashboard.", sentAt: new Date() });
-      const shouldEmail = task.emailEnabled && task.deliveryEmail && (prepared.reportType === "digest" || prepared.reportType === "alert");
+      const shouldEmail = task.emailEnabled && task.deliveryEmail && (options.alwaysEmail || prepared.reportType === "digest" || prepared.reportType === "alert");
       if (shouldEmail) {
         const email = await sendResearchEmail({ email: task.deliveryEmail!, subject: prepared.title, markdown: prepared.content });
         await recordDelivery({ reportId: prepared.id, userId: task.userId, channel: "email", recipient: task.deliveryEmail, status: email.sent ? "sent" : "failed", detail: email.detail, sentAt: email.sent ? new Date() : null });
