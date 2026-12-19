@@ -9,6 +9,7 @@ import {
   researchTasks,
 } from "../../drizzle/schema";
 import { COOKIE_NAME } from "../../shared/const";
+import { ENV } from "../_core/env";
 import { createHeartbeatJob, deleteHeartbeatJob, updateHeartbeatJob } from "../_core/heartbeat";
 import { protectedProcedure, router } from "../_core/trpc";
 import { deriveTaskSignals, answerKnowledgeQuestion, rankKnowledgeCandidates } from "../intelis/groq";
@@ -202,6 +203,10 @@ export const intelligenceRouter = router({
       return { success: true };
     }),
     activateSchedule: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
+        // The recurring scheduler is provided by the Manus heartbeat service; this host does not have it.
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Scheduled runs are not available on this deployment yet. Use “Run” to research now." });
+      }
       if (process.env.NODE_ENV !== "production") throw new Error("Publish the project before activating a scheduled research task.");
       const task = await getOwnedTask(input.id, ctx.user.id);
       const token = sessionToken(ctx.req.headers.cookie);
