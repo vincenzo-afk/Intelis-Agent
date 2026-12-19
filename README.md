@@ -61,7 +61,7 @@ flowchart LR
   PIPE[Research pipeline]
   SRC[Web / RSS / NewsAPI]
   LLM[Groq LLM]
-  DB[(MySQL + Drizzle ORM)]
+  DB[(Turso libSQL + Drizzle ORM)]
   EMAIL[Resend]
   CRON[Heartbeat scheduler]
 
@@ -89,7 +89,7 @@ The application entry point is `server/_core/index.ts`. It registers the Express
 | Server           | Express                                               | `4.21.2`                              |
 | API              | tRPC                                                  | `11.6.0`                              |
 | Validation       | Zod                                                   | `4.1.12`                              |
-| Database         | MySQL through `mysql2`; Drizzle ORM                   | `3.15.0`; `0.44.5`                    |
+| Database         | Turso (libSQL / SQLite) through `@libsql/client`; Drizzle ORM | `latest`; `0.44.5`            |
 | LLM provider     | Groq chat completions                                 | `llama-3.3-70b-versatile`             |
 | Sources          | Web search, RSS, NewsAPI                              | `server/intelis/sources.ts`           |
 | Email            | Resend                                                | Pipeline and notification integration |
@@ -106,7 +106,7 @@ Use Node.js 22 and pnpm. Node.js 22 is the runtime validated by the repositoryâ€
 
 | Requirement                              | Purpose                                                                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| MySQL-compatible database                | Stores users, tasks, runs, findings, reports, conversations, deliveries, and audit records. |
+| Turso (libSQL) database, provisioned from the Vercel Marketplace | Stores users, tasks, runs, findings, reports, conversations, deliveries, and audit records. |
 | `DATABASE_URL`                           | Database connection URL.                                                                    |
 | `JWT_SECRET`                             | Session signing and verification.                                                           |
 | `GROQ_API_KEY`                           | LLM-backed task analysis, finding analysis, reports, retrieval, and Ask Mode.               |
@@ -144,7 +144,7 @@ The complete template is in `.env.example`. Never commit `.env`, session tokens,
 
 | Variable                    | Required                       | Description                                                                          |
 | --------------------------- | ------------------------------ | ------------------------------------------------------------------------------------ |
-| `DATABASE_URL`              | Yes for database-backed use    | MySQL connection URL consumed by Drizzle.                                            |
+| `DATABASE_URL`              | Yes for database-backed use    | libSQL URL (`libsql://â€¦` for Turso, `file:./local.db` locally).                                            |
 | `JWT_SECRET`                | Yes for authenticated use      | Secret used to sign HS256 session tokens.                                            |
 | `OPENROUTER_API_KEY`        | For LLM-backed features        | Server-side OpenRouter credential; preferred over Groq when set.                     |
 | `OPENROUTER_MODEL`          | Optional                       | OpenRouter model ID; defaults to `meta-llama/llama-3.3-70b-instruct`.                |
@@ -309,7 +309,7 @@ The repository deploys to Vercel with zero extra configuration:
 - `api/index.js` re-exports that bundle as a Vercel Function on the Node.js runtime; `/api/*` is rewritten to it and every other path falls back to `index.html` for client-side routing.
 - Set secrets as Vercel environment variables (`vercel env add NAME production --sensitive`), never in the repository: `OPENROUTER_API_KEY` (or `GROQ_API_KEY`), `JWT_SECRET`, `DATABASE_URL`, and the OAuth variables. LLM keys are only read on the server.
 
-Authenticated features need a reachable MySQL database (`DATABASE_URL`) and an OAuth provider (`OAUTH_SERVER_URL`, `VITE_APP_ID`). Scheduled runs need a scheduler that can call `/api/scheduled/research-run`.
+Authenticated features need a reachable Turso database (`DATABASE_URL` plus `TURSO_AUTH_TOKEN`) and an OAuth provider (`OAUTH_SERVER_URL`, `VITE_APP_ID`). Scheduled runs need a scheduler that can call `/api/scheduled/research-run`.
 
 ## <a name="contributing"></a>Contributing
 

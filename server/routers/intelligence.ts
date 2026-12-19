@@ -84,7 +84,7 @@ export const intelligenceRouter = router({
       await assertOwnedCollection(input.collectionId, ctx.user.id);
       const signals = input.keywords.length || input.topics.length ? { keywords: input.keywords, topics: input.topics } : await deriveTaskSignals(input.naturalLanguageRequest);
       const db = await requireDb();
-      const result = await db.insert(researchTasks).values({
+      const [inserted] = await db.insert(researchTasks).values({
         userId: ctx.user.id,
         collectionId: input.collectionId ?? null,
         name: input.name,
@@ -97,8 +97,8 @@ export const intelligenceRouter = router({
         executionProfile: input.executionProfile,
         emailEnabled: input.emailEnabled,
         deliveryEmail: input.emailEnabled ? input.deliveryEmail ?? ctx.user.email ?? null : null,
-      });
-      const taskId = Number(result[0].insertId);
+      }).returning({ id: researchTasks.id });
+      const taskId = Number(inserted.id);
       let task = await getOwnedTask(taskId, ctx.user.id);
       if (process.env.NODE_ENV === "production") {
         try {

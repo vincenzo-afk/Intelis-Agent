@@ -15,7 +15,7 @@ pnpm install
 cp .env.example .env
 ```
 
-Provide a MySQL-compatible `DATABASE_URL` and only the integration credentials needed for the behavior you are testing. Never use production credentials in local development or tests.
+Provide a `DATABASE_URL` (for local work, `file:./local.db`) and only the integration credentials needed for the behavior you are testing. Never use production credentials in local development or tests.
 
 ## Development workflow
 

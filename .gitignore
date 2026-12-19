@@ -120,3 +120,6 @@ public/
 
 # Vercel server bundle (built by vercel.json)
 server.mjs
+
+# Local SQLite/libSQL files
+*.db

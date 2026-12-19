@@ -55,8 +55,8 @@ export async function createPipelineRun(input: {
   stageStates: StageStates;
 }) {
   const db = await requireDb();
-  const result = await db.insert(researchRuns).values({ ...input, status: "queued" });
-  return Number(result[0].insertId);
+  const [row] = await db.insert(researchRuns).values({ ...input, status: "queued" }).returning({ id: researchRuns.id });
+  return Number(row.id);
 }
 
 export async function updatePipelineRun(
@@ -169,8 +169,8 @@ export async function saveSnapshots(taskId: number, findings: AnalyzedFinding[],
 
 export async function saveReport(input: { taskId: number; runId: number; userId: number; title: string; content: string; reportType: "summary" | "digest" | "alert" }) {
   const db = await requireDb();
-  const result = await db.insert(intelligenceReports).values({ ...input, format: "markdown" });
-  return Number(result[0].insertId);
+  const [row] = await db.insert(intelligenceReports).values({ ...input, format: "markdown" }).returning({ id: intelligenceReports.id });
+  return Number(row.id);
 }
 
 export async function recordDelivery(input: { reportId: number; userId: number; channel: "in_app" | "email"; recipient?: string | null; status: "queued" | "sent" | "failed"; detail?: string | null; sentAt?: Date | null }) {
@@ -222,8 +222,8 @@ export async function listKnowledgeCandidates(userId: number, take = 60) {
 
 export async function createConversation(userId: number, title: string) {
   const db = await requireDb();
-  const result = await db.insert(askConversations).values({ userId, title });
-  return Number(result[0].insertId);
+  const [row] = await db.insert(askConversations).values({ userId, title }).returning({ id: askConversations.id });
+  return Number(row.id);
 }
 
 export async function saveConversationMessage(input: { conversationId: number; role: "user" | "assistant"; content: string; citations: { findingId: number; title: string; url: string }[] }) {
