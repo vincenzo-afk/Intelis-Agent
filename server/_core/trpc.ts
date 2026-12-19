@@ -14,7 +14,8 @@ const requireUser = t.middleware(async opts => {
   const { ctx, next } = opts;
 
   if (!ctx.user) {
-    throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
+    // There is no sign-in any more: a missing user means the shared visitor workspace could not be created.
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "The research workspace is unavailable: the database is not connected." });
   }
 
   return next({
