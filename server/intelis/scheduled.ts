@@ -5,9 +5,15 @@ import { runResearchPipeline } from "./pipeline";
 
 export function registerScheduledResearchHandler(app: Express) {
   app.post("/api/scheduled/research-run", async (req, res) => {
+    let user: Awaited<ReturnType<typeof sdk.authenticateRequest>>;
     try {
-      const user = await sdk.authenticateRequest(req);
-      if (!user.isCron || !user.taskUid) return res.status(403).json({ error: "cron-only" });
+      user = await sdk.authenticateRequest(req);
+    } catch {
+      // Missing or invalid credentials are a client error, not a server failure.
+      return res.status(403).json({ error: "cron-only" });
+    }
+    if (!user.isCron || !user.taskUid) return res.status(403).json({ error: "cron-only" });
+    try {
       const task = await findTaskByScheduleUid(user.taskUid);
       if (!task || task.status !== "active") return res.json({ ok: true, skipped: "orphan-or-inactive" });
       const result = await runResearchPipeline(task, "scheduled");
