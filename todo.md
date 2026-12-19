@@ -39,3 +39,15 @@
 - [x] Inspect GitHub commit attribution and contributor history for the Intelis Agent repository. (All commits are authored by the user's own identity; no foreign contributors.)
 - [x] Correct any commits not attributed to the user's authorized GitHub identity. (Nothing to correct; attribution was already clean.)
 - [x] Verify the resulting GitHub contributor history and report the outcome. (History verified clean in the July review.)
+
+## Management features and hardening (Dec 2026)
+
+- [x] Edit research tasks from the UI (prefilled composer; unrepresentable cron expressions are preserved).
+- [x] Confirm before deleting tasks, collections, entities.
+- [x] Assign tasks and entities to collections; edit, recolor, and delete collections.
+- [x] Activate a task's schedule from the task list.
+- [x] Ask Mode conversation history (list, resume, delete).
+- [x] Full-report reader, report type filter, and `/reports#report-<id>` deep links.
+- [x] Reject cross-user conversation IDs in Ask Mode and cross-user collection IDs on tasks/entities.
+- [x] Scheduled endpoint answers 403 (not 500) to unauthenticated callers.
+- [x] Dashboard loading skeleton and run-now feedback.

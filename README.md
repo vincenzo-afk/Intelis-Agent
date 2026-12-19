@@ -45,6 +45,10 @@ The application is built around traceable findings. Each finding can retain its 
 - Manual `Run now` execution, task pause/resume controls, and scheduler activation handling.
 - Summary, digest, and alert reports with in-app notifications and optional Resend email delivery.
 - Followed entities for companies, people, and topics, with change events and trend analysis.
+- Task editing, delete confirmation, collection assignment, and in-app schedule activation.
+- Collection and entity management (rename, recolor, delete, unfollow).
+- Ask Mode conversation history: resume or delete past conversations.
+- Full-report reader with type filters and deep links from Ask Mode citations.
 - Client-side PDF and CSV export utilities, task filtering, collections, and theme preferences.
 
 ## <a name="architecture"></a>Architecture
@@ -204,10 +208,12 @@ The API is a tRPC router mounted at `/api/trpc`. Protected procedures require a 
 | `intelligence.tasks.activateSchedule`              | Protected mutation       | Creates or enables the production scheduler job.                      |
 | `intelligence.tasks.pause` / `resume`              | Protected mutation       | Pauses or resumes a task and its scheduler job.                       |
 | `intelligence.tasks.runNow`                        | Protected mutation       | Runs the research pipeline immediately.                               |
-| `intelligence.collections.list` / `create`         | Protected query/mutation | Lists or creates research collections.                                |
-| `intelligence.entities.list` / `create` / `toggle` | Protected query/mutation | Manages followed companies, people, and topics.                       |
+| `intelligence.collections.list` / `create` / `update` / `remove` | Protected query/mutation | Lists, creates, edits, or deletes research collections (deleting detaches its tasks and entities). |
+| `intelligence.entities.list` / `create` / `toggle` / `remove` | Protected query/mutation | Manages followed companies, people, and topics.          |
 | `intelligence.reports.list`                        | Protected query          | Lists recent reports owned by the caller.                             |
 | `intelligence.ask.query`                           | Protected mutation       | Answers a question over stored findings and returns citations.        |
+| `intelligence.ask.conversations` / `history`       | Protected query          | Lists saved Ask Mode conversations or returns one conversation's messages. |
+| `intelligence.ask.removeConversation`              | Protected mutation       | Deletes a saved Ask Mode conversation.                                |
 
 ### Scheduled research endpoint
 
@@ -270,7 +276,7 @@ pnpm test
 pnpm build
 ```
 
-The suite uses Vitest and covers client utilities, authentication logout, source collection, contracts, validators, Groq behavior, pipeline progress, email delivery, provider credentials, and intelligence task controls. The default run contains 29 tests; the live Groq, NewsAPI, and Resend checks are skipped when their credentials are not present.
+The suite uses Vitest and covers client utilities, authentication logout, source collection, contracts, validators, Groq behavior, pipeline progress, email delivery, provider credentials, schedule parsing, the scheduled endpoint, intelligence task controls, and collection/entity/conversation management with ownership checks. The default run contains 55 tests (53 run by default); the live Groq, NewsAPI, and Resend checks are skipped when their credentials are not present.
 
 Formatting is available with:
 
