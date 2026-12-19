@@ -5,13 +5,18 @@ import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
+/** Turso's integration provides TURSO_DATABASE_URL; DATABASE_URL is the fallback for other hosts. */
+function databaseUrl() {
+  return process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || "";
+}
+
 // DATABASE_URL is a libSQL/Turso URL (libsql://…, https://… or file:…); TURSO_AUTH_TOKEN is required for remote Turso databases.
 
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
-  if (!_db && process.env.DATABASE_URL) {
+  if (!_db && databaseUrl()) {
     try {
-      _db = drizzle({ connection: { url: process.env.DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN } });
+      _db = drizzle({ connection: { url: databaseUrl(), authToken: process.env.TURSO_AUTH_TOKEN } });
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;

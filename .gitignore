@@ -123,3 +123,5 @@ server.mjs
 
 # Local SQLite/libSQL files
 *.db
+
+.env*
