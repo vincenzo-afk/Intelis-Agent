@@ -239,13 +239,13 @@ Intelis-Agent/
 ├── shared/                  # Types and constants shared by client and server
 ├── drizzle/                # Drizzle schema and SQL migrations
 ├── patches/                # pnpm patched dependency sources
-├── index.ts                 # Root host entry that imports the Express bootstrap
+├── api/index.js             # Vercel Function entry (re-exports the server bundle)
 ├── package.json             # Scripts and dependency declarations
 ├── pnpm-lock.yaml           # Locked dependency graph
 ├── tsconfig.json            # TypeScript configuration
 ├── vite.config.ts           # Client build configuration
 ├── vitest.config.ts         # Test configuration
-└── vercel.json              # Static asset cache header configuration
+└── vercel.json              # Vercel build, function, rewrite, and cache configuration
 ```
 
 </details>
@@ -266,7 +266,7 @@ The main persisted entities are defined in `drizzle/schema.ts`: users, collectio
 
 ### Current limitations
 
-The repository does not contain a Dockerfile or Docker Compose configuration. The `vercel.json` file defines an asset-cache header but does not provision a database, environment variables, or a scheduler. On hosts without the Manus heartbeat service, tasks may require deployment-specific scheduler integration for autonomous execution; manual runs remain available.
+The repository does not contain a Dockerfile or Docker Compose configuration. `vercel.json` configures the build, function, and routing but does not provision a database or a scheduler. On hosts without the Manus heartbeat service, tasks may require deployment-specific scheduler integration for autonomous execution; manual runs remain available.
 
 ## <a name="testing"></a>Testing
 
@@ -305,8 +305,8 @@ Set the required environment variables before starting the server. Add an extern
 
 The repository deploys to Vercel with zero extra configuration:
 
-- `index.ts` default-exports the Express app (`server/_core/app.ts`), which Vercel runs as a Vercel Function on the Node.js runtime.
-- `vercel.json` builds the client with `vite build` into `public/`, which Vercel serves from its CDN, and rewrites non-`/api` paths to `index.html` for client-side routing.
+- `vercel.json` builds the client with `vite build` into `public/` (served as static output from the CDN) and bundles the Express app from `server/_core/vercel.ts` into `server.mjs` with esbuild.
+- `api/index.js` re-exports that bundle as a Vercel Function on the Node.js runtime; `/api/*` is rewritten to it and every other path falls back to `index.html` for client-side routing.
 - Set secrets as Vercel environment variables (`vercel env add NAME production --sensitive`), never in the repository: `OPENROUTER_API_KEY` (or `GROQ_API_KEY`), `JWT_SECRET`, `DATABASE_URL`, and the OAuth variables. LLM keys are only read on the server.
 
 Authenticated features need a reachable MySQL database (`DATABASE_URL`) and an OAuth provider (`OAUTH_SERVER_URL`, `VITE_APP_ID`). Scheduled runs need a scheduler that can call `/api/scheduled/research-run`.
