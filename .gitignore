@@ -115,3 +115,5 @@ client/public/__manus__/version.json
 # Vite client build output (written to repo-root public/ by `pnpm build`)
 public/
 .project-config.json
+.vercel
+.env*.local
