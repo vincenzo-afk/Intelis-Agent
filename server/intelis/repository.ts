@@ -238,3 +238,36 @@ export async function taskDashboard(userId: number) {
   const [runStats] = await db.select({ total: sql<number>`count(*)`, successful: sql<number>`sum(case when ${researchRuns.status} = 'completed' then 1 else 0 end)` }).from(researchRuns).where(eq(researchRuns.userId, userId));
   return { activeTasks: Number(taskStats?.active ?? 0), totalTasks: Number(taskStats?.total ?? 0), totalFindings: Number(findingStats?.total ?? 0), averageQuality: Number(findingStats?.averageQuality ?? 0), totalRuns: Number(runStats?.total ?? 0), successfulRuns: Number(runStats?.successful ?? 0) };
 }
+
+export async function collectionBelongsToUser(collectionId: number, userId: number) {
+  const db = await requireDb();
+  const [row] = await db.select({ id: researchCollections.id }).from(researchCollections).where(and(eq(researchCollections.id, collectionId), eq(researchCollections.userId, userId))).limit(1);
+  return Boolean(row);
+}
+
+export async function findConversation(conversationId: number, userId: number) {
+  const db = await requireDb();
+  const [row] = await db.select().from(askConversations).where(and(eq(askConversations.id, conversationId), eq(askConversations.userId, userId))).limit(1);
+  return row ?? null;
+}
+
+export async function listConversations(userId: number, take = 30) {
+  const db = await requireDb();
+  return db.select().from(askConversations).where(eq(askConversations.userId, userId)).orderBy(desc(askConversations.updatedAt)).limit(take);
+}
+
+export async function listConversationMessages(conversationId: number) {
+  const db = await requireDb();
+  return db.select().from(askMessages).where(eq(askMessages.conversationId, conversationId)).orderBy(askMessages.createdAt, askMessages.id);
+}
+
+export async function touchConversation(conversationId: number) {
+  const db = await requireDb();
+  await db.update(askConversations).set({ updatedAt: new Date() }).where(eq(askConversations.id, conversationId));
+}
+
+export async function deleteConversation(conversationId: number, userId: number) {
+  const db = await requireDb();
+  await db.delete(askMessages).where(eq(askMessages.conversationId, conversationId));
+  await db.delete(askConversations).where(and(eq(askConversations.id, conversationId), eq(askConversations.userId, userId)));
+}

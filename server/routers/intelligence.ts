@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { parse as parseCookie } from "cookie";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -14,7 +15,13 @@ import { deriveTaskSignals, answerKnowledgeQuestion, rankKnowledgeCandidates } f
 import { runResearchPipeline } from "../intelis/pipeline";
 import { isValidSixFieldCron, normalizeCronExpression } from "../intelis/validators";
 import {
+  collectionBelongsToUser,
   createConversation,
+  deleteConversation,
+  findConversation,
+  listConversationMessages,
+  listConversations,
+  touchConversation,
   findResearchTask,
   listCollections,
   listEntities,
@@ -50,6 +57,11 @@ function sessionToken(cookieHeader?: string) {
   return parseCookie(cookieHeader ?? "")[COOKIE_NAME] ?? "";
 }
 
+async function assertOwnedCollection(collectionId: number | null | undefined, userId: number) {
+  if (collectionId == null) return;
+  if (!(await collectionBelongsToUser(collectionId, userId))) throw new TRPCError({ code: "NOT_FOUND", message: "Collection not found" });
+}
+
 async function getOwnedTask(taskId: number, userId: number) {
   const task = await findResearchTask(taskId, userId);
   if (!task) throw new Error("Research task not found");
@@ -69,6 +81,7 @@ export const intelligenceRouter = router({
     list: protectedProcedure.query(({ ctx }) => listResearchTasks(ctx.user.id)),
     activity: protectedProcedure.query(({ ctx }) => listActiveTaskRuns(ctx.user.id)),
     create: protectedProcedure.input(taskInput).mutation(async ({ ctx, input }) => {
+      await assertOwnedCollection(input.collectionId, ctx.user.id);
       const signals = input.keywords.length || input.topics.length ? { keywords: input.keywords, topics: input.topics } : await deriveTaskSignals(input.naturalLanguageRequest);
       const db = await requireDb();
       const result = await db.insert(researchTasks).values({
@@ -108,9 +121,14 @@ export const intelligenceRouter = router({
       return { task, scheduleState: task.scheduleCronTaskUid ? "active" as const : "needs_activation" as const };
     }),
     update: protectedProcedure.input(z.object({ id: z.number().int().positive(), values: taskInput.partial() })).mutation(async ({ ctx, input }) => {
-      const existing = await getOwnedTask(input.id, ctx.user.id);
+      await getOwnedTask(input.id, ctx.user.id);
+      await assertOwnedCollection(input.values.collectionId, ctx.user.id);
       const db = await requireDb();
-      const values = { ...input.values, collectionId: input.values.collectionId === undefined ? undefined : input.values.collectionId ?? null };
+      const values = {
+        ...input.values,
+        collectionId: input.values.collectionId === undefined ? undefined : input.values.collectionId ?? null,
+        deliveryEmail: input.values.emailEnabled === false ? null : input.values.emailEnabled ? input.values.deliveryEmail ?? ctx.user.email ?? null : input.values.deliveryEmail,
+      };
       await db.update(researchTasks).set(values).where(and(eq(researchTasks.id, input.id), eq(researchTasks.userId, ctx.user.id)));
       const updated = await getOwnedTask(input.id, ctx.user.id);
       // Keep the scheduled heartbeat job in sync when the schedule, status, or name changes.
@@ -192,11 +210,30 @@ export const intelligenceRouter = router({
       await db.insert(researchCollections).values({ ...input, userId: ctx.user.id, description: input.description ?? null });
       return listCollections(ctx.user.id);
     }),
+    update: protectedProcedure.input(z.object({ id: z.number().int().positive(), name: z.string().trim().min(2).max(120).optional(), description: z.string().trim().max(1000).nullable().optional(), color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional() })).mutation(async ({ ctx, input }) => {
+      await assertOwnedCollection(input.id, ctx.user.id);
+      const { id, ...values } = input;
+      if (Object.values(values).some(value => value !== undefined)) {
+        const db = await requireDb();
+        await db.update(researchCollections).set(values).where(and(eq(researchCollections.id, id), eq(researchCollections.userId, ctx.user.id)));
+      }
+      return listCollections(ctx.user.id);
+    }),
+    remove: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      await assertOwnedCollection(input.id, ctx.user.id);
+      const db = await requireDb();
+      // Detach (rather than delete) the tasks and entities filed under this collection.
+      await db.update(researchTasks).set({ collectionId: null }).where(and(eq(researchTasks.collectionId, input.id), eq(researchTasks.userId, ctx.user.id)));
+      await db.update(followedEntities).set({ collectionId: null }).where(and(eq(followedEntities.collectionId, input.id), eq(followedEntities.userId, ctx.user.id)));
+      await db.delete(researchCollections).where(and(eq(researchCollections.id, input.id), eq(researchCollections.userId, ctx.user.id)));
+      return listCollections(ctx.user.id);
+    }),
   }),
 
   entities: router({
     list: protectedProcedure.query(({ ctx }) => listEntities(ctx.user.id)),
     create: protectedProcedure.input(z.object({ name: z.string().trim().min(2).max(180), entityType: z.enum(["company", "person", "topic"]), collectionId: z.number().int().positive().nullable().optional(), aliases: z.array(z.string().trim().min(1).max(180)).max(12).default([]) })).mutation(async ({ ctx, input }) => {
+      await assertOwnedCollection(input.collectionId, ctx.user.id);
       const db = await requireDb();
       await db.insert(followedEntities).values({ ...input, userId: ctx.user.id, collectionId: input.collectionId ?? null });
       return listEntities(ctx.user.id);
@@ -204,6 +241,11 @@ export const intelligenceRouter = router({
     toggle: protectedProcedure.input(z.object({ id: z.number().int().positive(), status: z.enum(["active", "paused"]) })).mutation(async ({ ctx, input }) => {
       const db = await requireDb();
       await db.update(followedEntities).set({ status: input.status }).where(and(eq(followedEntities.id, input.id), eq(followedEntities.userId, ctx.user.id)));
+      return listEntities(ctx.user.id);
+    }),
+    remove: protectedProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      const db = await requireDb();
+      await db.delete(followedEntities).where(and(eq(followedEntities.id, input.id), eq(followedEntities.userId, ctx.user.id)));
       return listEntities(ctx.user.id);
     }),
   }),
@@ -223,11 +265,26 @@ export const intelligenceRouter = router({
         ? rankedIds.map(id => candidates.find(finding => finding.id === id)).filter((finding): finding is typeof candidates[number] => Boolean(finding))
         : candidates.slice(0, 12);
       const response = await answerKnowledgeQuestion(input.question, findings.map(finding => ({ id: finding.id, title: finding.title, summary: finding.summary, sourceUrl: finding.sourceUrl, sourceName: finding.sourceName })));
+      if (input.conversationId !== undefined && !(await findConversation(input.conversationId, ctx.user.id))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      }
       const conversationId = input.conversationId ?? await createConversation(ctx.user.id, input.question.slice(0, 120));
       const citations = findings.filter(finding => response.citedFindingIds.includes(finding.id)).map(finding => ({ findingId: finding.id, title: finding.title, url: finding.sourceUrl }));
       await saveConversationMessage({ conversationId, role: "user", content: input.question, citations: [] });
       await saveConversationMessage({ conversationId, role: "assistant", content: response.answer, citations });
+      if (input.conversationId !== undefined) await touchConversation(conversationId);
       return { conversationId, answer: response.answer, citations };
+    }),
+    conversations: protectedProcedure.query(({ ctx }) => listConversations(ctx.user.id)),
+    history: protectedProcedure.input(z.object({ conversationId: z.number().int().positive() })).query(async ({ ctx, input }) => {
+      const conversation = await findConversation(input.conversationId, ctx.user.id);
+      if (!conversation) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      return { conversation, messages: await listConversationMessages(conversation.id) };
+    }),
+    removeConversation: protectedProcedure.input(z.object({ conversationId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
+      if (!(await findConversation(input.conversationId, ctx.user.id))) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+      await deleteConversation(input.conversationId, ctx.user.id);
+      return { success: true };
     }),
   }),
 });
