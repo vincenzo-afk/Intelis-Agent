@@ -180,13 +180,13 @@
 .font-display { font-family: "DM Serif Display", Georgia, serif; }
 
 .intelis-workspace {
-  background-color: #f7f8fb;
+  background-color: #fafafa;
   background-image: radial-gradient(circle at 88% 2%, rgba(126, 99, 255, 0.09), transparent 23rem), linear-gradient(90deg, rgba(91, 75, 170, 0.025) 1px, transparent 1px), linear-gradient(rgba(91, 75, 170, 0.025) 1px, transparent 1px);
   background-size: auto, 32px 32px, 32px 32px;
 }
 
 .dark .intelis-workspace {
-  background-color: #181b2b;
+  background-color: #0a0a0a;
   background-image: radial-gradient(circle at 88% 2%, rgba(126, 99, 255, 0.17), transparent 23rem), linear-gradient(90deg, rgba(195, 184, 255, 0.035) 1px, transparent 1px), linear-gradient(rgba(195, 184, 255, 0.035) 1px, transparent 1px);
 }
 
@@ -195,3 +195,41 @@
 .dark .text-slate-950, .dark .text-slate-900, .dark .text-slate-800, .dark .text-slate-700 { color: oklch(0.93 0.01 270); }
 .dark .text-slate-600, .dark .text-slate-500, .dark .text-slate-400 { color: oklch(0.72 0.02 270); }
 .dark .border-slate-200, .dark .border-slate-200\/70, .dark .border-slate-200\/80, .dark .border-slate-100 { border-color: oklch(0.31 0.02 270); }
+
+/* ---- Motion system (monochrome) ---- */
+@keyframes intelis-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes intelis-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intelis-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes intelis-pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(0 0 0 / 0.35); }
+  50% { box-shadow: 0 0 0 6px rgb(0 0 0 / 0); }
+}
+.animate-fade-up { animation: intelis-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-fade-in { animation: intelis-fade-in 0.4s ease-out both; }
+.stagger > * { animation: intelis-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.stagger > *:nth-child(5) { animation-delay: 0.2s; }
+.stagger > *:nth-child(n+6) { animation-delay: 0.25s; }
+.shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: intelis-shimmer 1.4s linear infinite;
+}
+.live-dot { animation: intelis-pulse-dot 2s ease-out infinite; }
+.lift { transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.08); }
+.focus-ring:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
